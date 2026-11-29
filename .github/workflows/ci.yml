@@ -1,0 +1,90 @@
+# Integración y despliegue continuos de AromaPOS
+#  1. test-build: pruebas unitarias + integración con PostgreSQL 17 real + build de producción.
+#  2. migrate: aplica el esquema y los privilegios en Neon (solo en main y si las pruebas pasan).
+#  3. deploy: dispara el deploy de Render con su Deploy Hook y espera a que /api/health responda UP.
+#
+# Secrets requeridos en GitHub (Settings → Secrets and variables → Actions):
+#   DATABASE_ADMIN_URL, APP_DB_PASSWORD, BACKUP_DB_PASSWORD   → job migrate
+#   RENDER_DEPLOY_HOOK_URL                                     → job deploy
+# Variable (no secreta): PRODUCTION_URL, p. ej. https://aromapos-pwa.onrender.com
+
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test-build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: aromapos_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/aromapos_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build de producción
+        run: npm run build
+      - name: Pruebas (unitarias + integración PostgreSQL + SPA compilada)
+        run: npm test
+      - name: Auditoría de dependencias de producción
+        run: npm audit --omit=dev --audit-level=high
+
+  migrate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test-build
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Aplicar esquema y privilegios en Neon (idempotente)
+        run: node db/setup.mjs
+        env:
+          DATABASE_ADMIN_URL: ${{ secrets.DATABASE_ADMIN_URL }}
+          APP_DB_PASSWORD: ${{ secrets.APP_DB_PASSWORD }}
+          BACKUP_DB_PASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
+
+  deploy:
+    needs: migrate
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Disparar deploy en Render
+        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+      - name: Verificar health check tras el deploy
+        if: vars.PRODUCTION_URL != ''
+        run: |
+          for i in $(seq 1 30); do
+            sleep 20
+            body=$(curl -fsS "${{ vars.PRODUCTION_URL }}/api/health" || true)
+            echo "intento $i: $body"
+            if echo "$body" | grep -q '"version":"'"${GITHUB_SHA::7}"'"' && echo "$body" | grep -q '"status":"UP"'; then
+              echo "Deploy verificado"; exit 0
+            fi
+          done
+          echo "El deploy no quedó saludable: revisar logs en Render y aplicar rollback (ver DEPLOY.md)"
+          exit 1

@@ -64,28 +64,24 @@ npm run preview
 *(O `npm run dev` para modo desarrollo con recarga rápida en `http://localhost:5173`).*
 
 ### Datos para la demostración
-- Credenciales de barista/encargada: usuario **`barista`** / contraseña **`cafe123`** (o botón **Autocompletar** en `/login`).
+- Credenciales de demostración **solo en local** (sin `DATABASE_URL`): usuario **`barista`** / contraseña **`cafe123`** (o botón **Autocompletar** en `/login`, visible solo con `npm run dev`). En producción los usuarios se crean en Neon con `npm run db:setup`.
 - En DevTools → **Application** puedes verificar el `Manifest`, el `Service Worker` (`sw.js`), probar la instalación desde el botón **Instalar** y activar **Offline** para comprobar la consulta segura de la carta y el bloqueo de pedidos/mutaciones.
 
 ---
 
-## Despliegue en la Nube (Render / Railway / Vercel)
+## Despliegue en producción (Render + Neon)
 
-El proyecto incluye configuración lista para desplegar. **Requisito:** en producción (`NODE_ENV=production`) el servidor exige la variable `SESSION_SECRET` (mínimo 32 caracteres) para firmar las cookies de sesión; si falta, no arranca. Render la genera automáticamente desde `render.yaml`; en Railway y Vercel debes crearla en el panel de variables de entorno:
+La guía completa y reproducible está en **[DEPLOY.md](DEPLOY.md)**: aprovisionamiento de Neon con roles de mínimo privilegio, variables de entorno, CI/CD con GitHub Actions, respaldos, estrategia de reversión, logs, métricas y pruebas de rendimiento.
 
-```powershell
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
-```
+Resumen:
+
+- **Front + API**: un servicio web de Render (`render.yaml`) que sirve `dist/` y `/api/*` en el mismo dominio HTTPS. El puerto lo asigna Render (`process.env.PORT`).
+- **Base de datos**: Neon PostgreSQL. La API se conecta con el rol `aromapos_app` (`DATABASE_URL`, `sslmode=require`). El esquema y los roles se crean con `npm run db:setup`.
+- **Variables obligatorias en producción**: `SESSION_SECRET` (la genera Render) y `DATABASE_URL`. Sin ellas el servidor no arranca o `/api/health` responde 503.
+- **CI/CD**: `.github/workflows/ci.yml` (build → pruebas con PostgreSQL 17 → migración → deploy y verificación del health check) y `.github/workflows/backup.yml` (`pg_dump` diario).
+- **Observabilidad**: `/api/health` (incluye la BD), logs JSON por petición y `/api/metrics` (latencia p50/p95/p99, tasa de errores). Prueba de carga con `npm run perf -- <url>`.
 
 Las sesiones expiran tras 8 horas (un turno).
-
-- **Render (`render.yaml`) / Railway (`Procfile`):**
-  - **Build Command:** `npm install && npm run build`
-  - **Start Command:** `npm start`
-  - **Healthcheck:** `/api/health`
-  - Sirve el frontend PWA (`dist/`) y la API REST (`/api/*`) en un mismo dominio HTTPS.
-- **Vercel (`vercel.json` + `api/index.mjs`):**
-  - Compila automáticamente la SPA en `dist/` y monta la API REST en la función serverless `/api/index.mjs` con sesiones firmadas por HMAC (`connect.sid`) y respaldo automático en `/tmp` cuando el sistema de archivos es de solo lectura.
 
 ---
 

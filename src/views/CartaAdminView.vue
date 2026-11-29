@@ -146,7 +146,7 @@ async function confirmDelete() {
 
       <div class="flex flex-wrap items-center gap-2.5">
         <a
-          v-if="!isOffline"
+          v-if="!isOffline && isAuthenticated"
           :href="csvExportUrl"
           download
           class="px-3.5 py-2 text-xs font-semibold text-stone-700 bg-white hover:bg-stone-50 border border-stone-300 rounded-xl shadow-2xs transition"
@@ -159,7 +159,7 @@ async function confirmDelete() {
           disabled
           class="px-3.5 py-2 text-xs font-semibold text-stone-400 bg-stone-100 border border-stone-200 rounded-xl cursor-not-allowed"
         >
-          CSV no disponible offline
+          {{ isOffline ? 'CSV no disponible offline' : 'CSV requiere turno' }}
         </button>
 
         <button

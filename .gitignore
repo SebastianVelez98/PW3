@@ -3,3 +3,12 @@ node_modules/
 .env.local
 *.log
 .DS_Store
+
+# Artefactos de build (se generan en CI y en Render)
+dist/
+
+# Datos locales de desarrollo (se regeneran desde la semilla)
+server/data/
+
+# Reportes locales de Lighthouse
+perf/lighthouse*

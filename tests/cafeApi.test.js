@@ -155,8 +155,9 @@ describe('AromaPOS API - verificación integral de endpoints de cafetería', () 
     expect(patchRes.status).toBe(200);
     expect(patchRes.body.data.estado).toBe('LISTO');
 
-    // Exportar CSV
-    const csvRes = await callApi('GET', '/api/menu/exportar/csv');
+    // Exportar CSV (requiere sesión)
+    expect((await callApi('GET', '/api/menu/exportar/csv')).status).toBe(401);
+    const csvRes = await callApi('GET', '/api/menu/exportar/csv', { headers: { cookie: cookieHeader } });
     expect(csvRes.status).toBe(200);
     expect(csvRes.body).toContain('ID,Codigo,Nombre,Descripcion,Categoria,Precio,Porciones,TiempoMin');
 
@@ -205,6 +206,34 @@ describe('AromaPOS API - verificación integral de endpoints de cafetería', () 
     expect(badLogin.body.error.mensaje).not.toContain('cafe123');
   });
 
+  it('protege el tablero de pedidos y aplica la lista blanca de CORS', async () => {
+    expect((await callApi('GET', '/api/pedidos')).status).toBe(401);
+    const pedidosRes = await callApi('GET', '/api/pedidos', { headers: { cookie: cookieHeader } });
+    expect(pedidosRes.status).toBe(200);
+    expect(pedidosRes.body.meta.resumen.totalPedidos).toBeGreaterThan(0);
+
+    // Origen ajeno: sin cabeceras CORS y mutaciones rechazadas (protección CSRF)
+    const evil = { origin: 'https://sitio-malicioso.example' };
+    const evilGet = await callApi('GET', '/api/menu', { headers: evil });
+    expect(evilGet.headers['access-control-allow-origin']).toBeUndefined();
+    const evilPost = await callApi('POST', '/api/auth/logout', { headers: { ...evil, cookie: cookieHeader } });
+    expect(evilPost.status).toBe(403);
+    expect(evilPost.body.error.codigo).toBe('ORIGEN_NO_PERMITIDO');
+
+    // Mismo origen y localhost en desarrollo: permitidos
+    const sameOrigin = await callApi('GET', '/api/menu', { headers: { origin: 'http://localhost:3000' } });
+    expect(sameOrigin.headers['access-control-allow-origin']).toBe('http://localhost:3000');
+    const devOrigin = await callApi('GET', '/api/menu', { headers: { origin: 'http://localhost:5173' } });
+    expect(devOrigin.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+
+    // Métricas operativas (protegidas)
+    expect((await callApi('GET', '/api/metrics')).status).toBe(401);
+    const metricsRes = await callApi('GET', '/api/metrics', { headers: { cookie: cookieHeader } });
+    expect(metricsRes.status).toBe(200);
+    expect(metricsRes.body.data.totalPeticiones).toBeGreaterThan(0);
+    expect(metricsRes.body.data.latenciaApiMs).toHaveProperty('p95');
+  });
+
   it('rechaza cuerpos JSON demasiado grandes con 413', async () => {
     const res = await callApi('POST', '/api/auth/login', {
       body: { username: 'x'.repeat(200 * 1024), password: 'y' }
@@ -218,6 +247,7 @@ describe('AromaPOS API - verificación integral de endpoints de cafetería', () 
     expect(healthRes.status).toBe(200);
     expect(healthRes.body.ok).toBe(true);
     expect(healthRes.body.data.status).toBe('UP');
+    expect(healthRes.body.data.database).toEqual({ status: 'UP', storage: 'json' });
 
     const rootRes = await callApi('GET', '/');
     expect(rootRes.status).toBe(200);

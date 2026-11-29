@@ -1,13 +1,30 @@
+# Blueprint de Render para AromaPOS (front PWA + API en un mismo servicio web Node).
+# Base de datos: Neon PostgreSQL (externa). Las variables marcadas sync:false se cargan a mano
+# en el panel de Render (Environment) y NUNCA se versionan.
 services:
   - type: web
     name: aromapos-pwa
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build
+    region: ohio # misma región que Neon AWS us-east-2 para minimizar latencia a la BD
+    branch: main
+    # El deploy lo dispara GitHub Actions (Deploy Hook) solo si pasan las pruebas y la migración
+    autoDeployTrigger: off
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: '22'
       - key: SESSION_SECRET
         generateValue: true
+      - key: DATABASE_URL # postgresql://aromapos_app:<pwd>@<host-pooler>.neon.tech/neondb?sslmode=require
+        sync: false
+      - key: CORS_ORIGINS # solo si el front se sirve desde otro dominio; separado por comas
+        sync: false
+      - key: PG_POOL_MAX
+        value: '5'
+      - key: LOG_LEVEL
+        value: info

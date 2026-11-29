@@ -11,6 +11,8 @@ const router = useRouter();
 const toast = useToast();
 const { usuario, isAuthenticated, login, logout } = useAuth();
 const { isOffline } = useNetworkStatus();
+// Las credenciales de demostración solo existen con el almacenamiento JSON local (npm run dev)
+const showDemoCredentials = import.meta.env.DEV;
 
 const form = reactive({
   username: '',
@@ -155,7 +157,7 @@ async function handleLogout() {
         {{ isOffline ? 'Requiere conexión a internet' : submitting ? 'Verificando...' : 'Iniciar turno' }}
       </button>
 
-      <div class="bg-stone-50 border border-stone-200 rounded-xl p-3 flex items-center justify-between gap-2 text-xs">
+      <div v-if="showDemoCredentials" class="bg-stone-50 border border-stone-200 rounded-xl p-3 flex items-center justify-between gap-2 text-xs">
         <div class="text-stone-600">
           <p class="font-semibold text-stone-800">Acceso personal cafetería:</p>
           <p><code>barista</code> / <code>cafe123</code></p>

@@ -1,0 +1,30 @@
+# Respaldo lógico diario de la base de datos Neon con el rol de solo lectura aromapos_backup.
+# Complementa el restore point-in-time de Neon. El volcado se guarda como artefacto (14 días).
+# Secret requerido: BACKUP_DATABASE_URL (postgresql://aromapos_backup:...@host/neondb?sslmode=require)
+
+name: Backup BD
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # 06:00 UTC = 01:00 Ecuador
+  workflow_dispatch:
+
+jobs:
+  pg-dump:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Volcado con pg_dump 17
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          file="aromapos-$(date -u +%Y%m%dT%H%MZ).dump"
+          docker run --rm -e BACKUP_DATABASE_URL -v "$PWD:/out" postgres:17 \
+            sh -c "pg_dump --format=custom --no-owner --no-privileges --dbname=\"\$BACKUP_DATABASE_URL\" --file=/out/$file"
+          ls -lh "$file"
+          echo "BACKUP_FILE=$file" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 14

@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import OrderItemRow from '../components/orders/OrderItemRow.vue';
 import OrderCheckoutForm from '../components/orders/OrderCheckoutForm.vue';
@@ -37,6 +37,13 @@ const updatingOrderId = ref(null);
 const ordersGuard = createLatestRequestGuard();
 
 async function loadPedidos() {
+  if (!isAuthenticated.value) {
+    // El tablero contiene datos de clientes: la API exige sesión iniciada
+    ordersGuard.abort();
+    pedidos.value = [];
+    pedidosStatus.value = 'empty';
+    return;
+  }
   if (pedidos.value.length === 0) {
     pedidosStatus.value = 'loading';
   }
@@ -55,9 +62,7 @@ async function loadPedidos() {
   }
 }
 
-onMounted(() => {
-  loadPedidos();
-});
+watch(isAuthenticated, () => loadPedidos(), { immediate: true });
 
 onUnmounted(() => {
   ordersGuard.abort();
@@ -193,8 +198,8 @@ async function handleAdvanceState({ id, estado }) {
         :state="pedidosStatus"
         :error="pedidosError"
         loading-text="Consultando comandas de cocina..."
-        empty-title="Sin comandas registradas aún"
-        empty-message="Cuando confirmes tu primer pedido, aparecerá aquí para seguimiento en barra."
+        :empty-title="isAuthenticated ? 'Sin comandas registradas aún' : 'Inicia turno para ver las comandas'"
+        :empty-message="isAuthenticated ? 'Cuando confirmes tu primer pedido, aparecerá aquí para seguimiento en barra.' : 'El tablero de cocina contiene datos de clientes y solo está disponible para el personal.'"
         @retry="loadPedidos"
       />
 
