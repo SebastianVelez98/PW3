@@ -165,6 +165,7 @@ function handleViewDetail(id) {
     <!-- Contenido + Comanda rápida -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <div :class="items.length > 0 ? 'lg:col-span-8 xl:col-span-9' : 'lg:col-span-12'">
+        <h2 class="sr-only">Platos de la carta</h2>
         <StateFeedback
           v-if="status !== 'success'"
           :state="status"

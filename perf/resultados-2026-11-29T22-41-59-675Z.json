@@ -1,0 +1,56 @@
+{
+  "fecha": "2026-11-29T22:41:59.676Z",
+  "baseUrl": "https://aromapos-pwa.onrender.com",
+  "connections": 10,
+  "duracionSeg": 20,
+  "resultados": [
+    {
+      "escenario": "Health check (incluye ping a BD)",
+      "ruta": "/api/health",
+      "peticionesTotales": 1366,
+      "reqPorSeg": 68.3,
+      "latenciaMediaMs": 146.05,
+      "latenciaP50Ms": 141,
+      "latenciaP90Ms": 157,
+      "latenciaP99Ms": 226,
+      "errores": 0,
+      "respuestasNo2xx": 0
+    },
+    {
+      "escenario": "Listado de carta",
+      "ruta": "/api/menu",
+      "peticionesTotales": 1378,
+      "reqPorSeg": 68.91,
+      "latenciaMediaMs": 144.84,
+      "latenciaP50Ms": 141,
+      "latenciaP90Ms": 153,
+      "latenciaP99Ms": 237,
+      "errores": 0,
+      "respuestasNo2xx": 0
+    },
+    {
+      "escenario": "Búsqueda en carta",
+      "ruta": "/api/menu?busqueda=cafe",
+      "peticionesTotales": 1349,
+      "reqPorSeg": 67.45,
+      "latenciaMediaMs": 148.01,
+      "latenciaP50Ms": 141,
+      "latenciaP90Ms": 155,
+      "latenciaP99Ms": 341,
+      "errores": 0,
+      "respuestasNo2xx": 0
+    },
+    {
+      "escenario": "Detalle de ítem",
+      "ruta": "/api/menu/1",
+      "peticionesTotales": 1402,
+      "reqPorSeg": 70.1,
+      "latenciaMediaMs": 142.31,
+      "latenciaP50Ms": 139,
+      "latenciaP90Ms": 150,
+      "latenciaP99Ms": 221,
+      "errores": 0,
+      "respuestasNo2xx": 0
+    }
+  ]
+}

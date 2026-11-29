@@ -27,6 +27,6 @@ const meta = computed(() => getStockBadgeMeta(props.estado));
   >
     <span class="w-1.5 h-1.5 rounded-full" :class="meta.dotClass"></span>
     <span>{{ meta.label }}</span>
-    <span v-if="showUnits" class="opacity-80 font-medium">({{ stock }})</span>
+    <span v-if="showUnits" class="font-medium">({{ stock }})</span>
   </span>
 </template>
