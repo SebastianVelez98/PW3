@@ -38,10 +38,18 @@ async function ensureRole(client, role, password) {
       CREATE ROLE ${role} LOGIN;
     END IF;
   END $$;`);
-  // CREATE/ALTER ROLE no admite parámetros ($1): se escapa como literal
-  await client.query(
-    `ALTER ROLE ${role} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD ${client.escapeLiteral(password)}`
+  // CREATE/ALTER ROLE no admite parámetros ($1): se escapa como literal.
+  // En PostgreSQL 16+ (y en Neon) un rol con CREATEROLE que no es superusuario no puede
+  // tocar SUPERUSER/BYPASSRLS/CREATEDB: los roles nacen sin ellos y se verifica abajo.
+  await client.query(`ALTER ROLE ${role} WITH LOGIN PASSWORD ${client.escapeLiteral(password)}`);
+  const { rows } = await client.query(
+    'SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls FROM pg_roles WHERE rolname = $1',
+    [role]
   );
+  const attrs = rows[0];
+  if (attrs.rolsuper || attrs.rolcreatedb || attrs.rolcreaterole || attrs.rolbypassrls) {
+    throw new Error(`El rol ${role} tiene privilegios elevados; elimínalo y vuelve a ejecutar db:setup`);
+  }
 }
 
 export async function setupDatabase({
